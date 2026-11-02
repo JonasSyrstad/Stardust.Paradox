@@ -1354,7 +1354,7 @@ Foreground="{DynamicResource PrimaryForegroundBrush}">
 
                 <!-- Query Toolbar -->
                 <ToolBar x:Name="QueryToolBar" Grid.Row="0" Margin="0,0,0,6" Background="{DynamicResource ToolBarBackgroundBrush}">
-                    <Button x:Name="GuideTarget_RunButton"
+                    <Button x:Name="GuideTarget_RunButton" Command="{Binding DataContext.RunQueryCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="Run Query (Ctrl+Enter / F5)" Padding="8,4"
                             ToolBar.OverflowMode="Never">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="▶" Foreground="{DynamicResource StatusSuccessBrush}" FontWeight="Bold" Margin="0,0,6,0"/>
@@ -1379,7 +1379,7 @@ Foreground="{DynamicResource PrimaryForegroundBrush}">
                     <Separator />
                     <Button x:Name="GuideTarget_OpenQueryButton" Command="{Binding DataContext.OpenQueryCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="Open Query (Ctrl+O)" Padding="8,4">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8E5;"
+                            <TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0"
                                        Foreground="{DynamicResource AccentBrush}"/>
                             <TextBlock Text="Open" Foreground="{DynamicResource PrimaryForegroundBrush}"/>
                         </StackPanel>
