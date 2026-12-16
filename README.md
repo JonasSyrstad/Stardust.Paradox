@@ -19,6 +19,7 @@ Entity framework'ish tool for developing .net applications using gremlin graph q
 
 ---
 
+For maintainers: [NuGet publishing instructions](.github/NUGET-PUBLISHING.md).
 
 # Usage (asp.net core)
 

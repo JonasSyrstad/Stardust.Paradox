@@ -27,6 +27,7 @@ namespace Stardust.Paradox.CosmosDbTest
     /// Test to capture the exact format of tree step output from CosmosDB
     /// This will be used as reference for InMemory implementation
     /// </summary>
+    [Collection(CosmosTestCollection.Name)]
     public class TreeStepFormatTest : IDisposable
     {
         private readonly ITestOutputHelper _output;
@@ -36,12 +37,6 @@ namespace Stardust.Paradox.CosmosDbTest
         {
             _output = output;
             _scope = Resolver.CreateScopedResolver();
-        }
-
-        static TreeStepFormatTest()
-        {
-            ConfigurationManagerHelper.SetManager(new NullManager());
-            Resolver.LoadModuleConfiguration<TestBp>();
         }
 
         [Fact]
@@ -76,97 +71,30 @@ namespace Stardust.Paradox.CosmosDbTest
             }
         }
 
-        private async Task TestBasicTreeQuery()
-        {
-            _output.WriteLine("=== Basic Tree Query ===");
-            
-            try
-            {
-                // Simple tree query
-                var query = G.V("root").Out("parent").Tree();
-                var result = await query.ExecuteAsync();
-                
-                _output.WriteLine($"Query: {query}");
-                _output.WriteLine($"Result Type: {result?.GetType()?.FullName}");
-                _output.WriteLine($"Result Count: {result?.Count()}");
-                _output.WriteLine("Raw Result:");
-                _output.WriteLine(JsonConvert.SerializeObject(result, Formatting.Indented));
-                var json = JsonConvert.SerializeObject(result);
-                var data = JsonConvert.DeserializeObject<List<Dictionary<string, Vertex>>>(json);
-                _output.WriteLine("serialization and deserialization works");
-                if (result?.Any() == true)
-                {
-                    var firstResult = result.First();
-                    _output.WriteLine($"First Result Type: {firstResult?.GetType()?.FullName}");
-                    _output.WriteLine("First Result:");
-                    _output.WriteLine(JsonConvert.SerializeObject(firstResult, Formatting.Indented));
-                    
-                }
-            }
-            catch (Exception ex)
-            {
-                _output.WriteLine($"Error in basic tree query: {ex.Message}");
-            }
-        }
+        private Task TestBasicTreeQuery() =>
+            AssertTreeAsync(G.V("root").Out("parent").Tree(), false);
 
-        private async Task TestTreeWithRepeat()
-        {
-            _output.WriteLine("\n=== Tree with Repeat Query ===");
-            
-            try
-            {
-                // Tree with repeat pattern (like GraphContextBase.GetTreeAsync uses)
-                var query = G.V("root").Repeat(p => p.Out("parent")).Until(p => p.OutE("parent").Count().Is(0)).Tree();
-                var result = await query.ExecuteAsync();
-                
-                _output.WriteLine($"Query: {query}");
-                _output.WriteLine($"Result Type: {result?.GetType()?.FullName}");
-                _output.WriteLine($"Result Count: {result?.Count()}");
-                _output.WriteLine("Raw Result:");
-                _output.WriteLine(JsonConvert.SerializeObject(result, Formatting.Indented));
-                
-                if (result?.Any() == true)
-                {
-                    var firstResult = result.First();
-                    _output.WriteLine($"First Result Type: {firstResult?.GetType()?.FullName}");
-                    _output.WriteLine("First Result:");
-                    _output.WriteLine(JsonConvert.SerializeObject(firstResult, Formatting.Indented));
-                }
-            }
-            catch (Exception ex)
-            {
-                _output.WriteLine($"Error in tree with repeat query: {ex.Message}");
-            }
-        }
+        private Task TestTreeWithRepeat() =>
+            AssertTreeAsync(G.V("root").Repeat(p => p.Out("parent"))
+                .Until(p => p.OutE("parent").Count().Is(0)).Tree(), true);
 
-        private async Task TestTreeWithUntil()
+        private Task TestTreeWithUntil() =>
+            AssertTreeAsync(G.V("root").Until(p => p.OutE("parent").Count().Is(0))
+                .Repeat(p => p.Out("parent")).Tree(), true);
+
+        private async Task AssertTreeAsync(GremlinQuery query, bool includesGrandchildren)
         {
-            _output.WriteLine("\n=== Tree with Until Query ===");
-            
-            try
-            {
-                // Alternative tree pattern
-                var query = G.V("root").Until(p => p.OutE("parent").Count().Is(0)).Repeat(p => p.Out("parent")).Tree();
-                var result = await query.ExecuteAsync();
-                
-                _output.WriteLine($"Query: {query}");
-                _output.WriteLine($"Result Type: {result?.GetType()?.FullName}");
-                _output.WriteLine($"Result Count: {result?.Count()}");
-                _output.WriteLine("Raw Result:");
-                _output.WriteLine(JsonConvert.SerializeObject(result, Formatting.Indented));
-                
-                if (result?.Any() == true)
-                {
-                    var firstResult = result.First();
-                    _output.WriteLine($"First Result Type: {firstResult?.GetType()?.FullName}");
-                    _output.WriteLine("First Result:");
-                    _output.WriteLine(JsonConvert.SerializeObject(firstResult, Formatting.Indented));
-                }
-            }
-            catch (Exception ex)
-            {
-                _output.WriteLine($"Error in tree with until query: {ex.Message}");
-            }
+            var result = await query.ExecuteAsync();
+            var json = JsonConvert.SerializeObject(result, Formatting.Indented);
+            _output.WriteLine($"Query: {query}");
+            _output.WriteLine(json);
+            var data = JsonConvert.DeserializeObject<List<Dictionary<string, Vertex>>>(json);
+            var root = Assert.Single(data)["root"];
+            Assert.Equal("root", root.key.id);
+            Assert.Equal(new[] { "child1", "child2" }, root.value.Keys.OrderBy(id => id).ToArray());
+            if (includesGrandchildren)
+                Assert.Equal(new[] { "grandchild1", "grandchild2" },
+                    root.value["child1"].value.Keys.OrderBy(id => id).ToArray());
         }
 
         private TestContext TestContext()
@@ -184,7 +112,7 @@ namespace Stardust.Paradox.CosmosDbTest
                 }.RegisterGraphSerializer();
             };
             
-            var tc = new TestContext(new GremlinNetLanguageConnector($"jonas-playground.gremlin.cosmos.azure.com", "graphTest", "graphTest", ConfigurationManagerHelper.GetValueOnKey("cosmosDbKey")));
+            var tc = new TestContext(CosmosTestSettings.Current.CreateConnector());
             tc.OnDisposing = c =>
             {
                 c.SaveChangesError -= OnTcOnSaveChangesError;

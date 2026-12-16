@@ -277,6 +277,8 @@ person.FirstName = "Jane"; // Change is tracked automatically
 await context.SaveChangesAsync(); // Only changed properties are updated
 ```
 
+Setting a vertex or edge property to `null` removes that property on save; it does not store a null value. This also applies to dynamic properties set with `SetProperty(name, null)`. Removals use `optional(__.properties('name').drop())` so other updates in the same traversal still execute, without submitting null bindings. Unlike `sideEffect`, all three steps are explicitly listed in [Cosmos DB's supported Gremlin steps](https://learn.microsoft.com/azure/cosmos-db/gremlin/support#gremlin-steps) and follow standard TinkerPop semantics: `drop()` yields no results, so `optional()` returns the original vertex or edge even if the property was already absent. If a property changes several times before saving, only its final value is applied.
+
 ### Dynamic Properties
 
 ```csharp

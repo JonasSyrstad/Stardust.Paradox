@@ -10,11 +10,12 @@ namespace Stardust.Paradox.Data.Internals
 	internal class Update
 	{
 		internal string Parameterless { get; set; }
-		internal string UpdateStatement => Parameterless ?? $".property('{PropertyName}',{GetValue(Value)})";
+		private string RemovalStatement => $".optional(__.properties('{PropertyName.EscapeGremlinString()}').drop())";
+		internal string UpdateStatement => Parameterless ?? (Value == null ? RemovalStatement : $".property('{PropertyName}',{GetValue(Value)})");
 
-		internal string ParameterizedUpdateStatement => Parameterless ?? $".property('{PropertyName}',__{PropertyName})";
+		internal string ParameterizedUpdateStatement => Parameterless ?? (Value == null ? RemovalStatement : $".property('{PropertyName}',__{PropertyName})");
 
-		internal bool HasParameters => PropertyName != null;
+		internal bool HasParameters => Parameterless == null && PropertyName != null && Value != null;
 
 		public KeyValuePair<string, object> Parameter => new KeyValuePair<string, object>(PropertyName, Value);
 

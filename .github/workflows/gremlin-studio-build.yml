@@ -20,9 +20,14 @@ env:
   MCP_PROJECT_PATH: 'src/StardustGremlinStudio/Stardust.Paradox.GremlinStudio.McpServer/Stardust.Paradox.GremlinStudio.McpServer.csproj'
   APP_ID: 'GremlinStudio'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
     
     steps:
     - name: Checkout repository
@@ -77,9 +82,9 @@ jobs:
     - name: Get version from project
       id: version
       run: |
-        $xml = [xml](Get-Content ${{ env.PROJECT_PATH }})
-        $version = $xml.Project.PropertyGroup.Version | Where-Object { $_ }
-        if (-not $version) { $version = "1.0.0" }
+        $xml = [xml](Get-Content src/StardustGremlinStudio/Directory.Build.props)
+        $version = $xml.Project.PropertyGroup.GremlinStudioVersion | Where-Object { $_ }
+        if (-not $version) { Write-Error "GremlinStudioVersion not found in src/StardustGremlinStudio/Directory.Build.props"; exit 1 }
         echo "VERSION=$version" >> $env:GITHUB_OUTPUT
         Write-Host "Detected version: $version"
 
@@ -132,6 +137,8 @@ jobs:
 
   package-velopack:
     runs-on: windows-latest
+    permissions:
+      contents: write
     needs: build
     if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     
@@ -159,9 +166,9 @@ jobs:
     - name: Get version from project
       id: version
       run: |
-        $xml = [xml](Get-Content ${{ env.PROJECT_PATH }})
-        $version = $xml.Project.PropertyGroup.Version | Where-Object { $_ }
-        if (-not $version) { $version = "1.0.0" }
+        $xml = [xml](Get-Content src/StardustGremlinStudio/Directory.Build.props)
+        $version = $xml.Project.PropertyGroup.GremlinStudioVersion | Where-Object { $_ }
+        if (-not $version) { Write-Error "GremlinStudioVersion not found in src/StardustGremlinStudio/Directory.Build.props"; exit 1 }
         echo "VERSION=$version" >> $env:GITHUB_OUTPUT
         Write-Host "Detected version: $version"
 

@@ -52,14 +52,8 @@ namespace Stardust.Paradox.Data.InMemory.ExecutionEngine.Steps
                         {
                             if (properties.ContainsKey(key))
                             {
-                                // Create a property-like object with key-value info
-                                var propertyObj = new
-                                {
-                                    key = key,
-                                    value = properties[key],
-                                    id = $"{ExtractId(traverser.Value)}_{key}",
-                                    label = key
-                                };
+                                var propertyObj = new PropertyReference(key, properties[key],
+                                    ExtractId(traverser.Value), ExtractType(traverser.Value));
 
                                 var newTraverser = traverser.Split();
                                 newTraverser.Value = propertyObj;
@@ -72,13 +66,8 @@ namespace Stardust.Paradox.Data.InMemory.ExecutionEngine.Steps
                         // Return all properties as property objects
                         foreach (var prop in properties)
                         {
-                            var propertyObj = new
-                            {
-                                key = prop.Key,
-                                value = prop.Value,
-                                id = $"{ExtractId(traverser.Value)}_{prop.Key}",
-                                label = prop.Key
-                            };
+                            var propertyObj = new PropertyReference(prop.Key, prop.Value,
+                                ExtractId(traverser.Value), ExtractType(traverser.Value));
 
                             var newTraverser = traverser.Split();
                             newTraverser.Value = propertyObj;
@@ -89,6 +78,24 @@ namespace Stardust.Paradox.Data.InMemory.ExecutionEngine.Steps
             }
 
             context.Traversers = newTraversers;
+        }
+
+        internal sealed class PropertyReference
+        {
+            public string key { get; }
+            public object value { get; }
+            public string id => $"{OwnerId}_{key}";
+            public string label => key;
+            internal string OwnerId { get; }
+            internal string OwnerType { get; }
+
+            internal PropertyReference(string key, object value, string ownerId, string ownerType)
+            {
+                this.key = key;
+                this.value = value;
+                OwnerId = ownerId;
+                OwnerType = ownerType;
+            }
         }
     }
 }

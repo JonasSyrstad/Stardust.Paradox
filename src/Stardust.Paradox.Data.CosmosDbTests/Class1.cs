@@ -22,8 +22,8 @@ namespace Stardust.Paradox.CosmosDbTest
         {
             if (_client == null)
                 _client = new DocumentClient(
-                    new Uri($"https://jonas-playground.documents.azure.com:443/"),
-                    ConfigurationManagerHelper.GetValueOnKey("cosmosDbKey"));
+                    CosmosTestSettings.Current.Endpoint,
+                    CosmosTestSettings.Current.Key);
         }
 
         //public IEnumerable<TData> Execute<TData>(string query)
@@ -62,11 +62,9 @@ namespace Stardust.Paradox.CosmosDbTest
 	    private async Task<DocumentCollection> DocumentCollection()
         {
             if (_graph != null) return _graph;
-            Database database = await _client.CreateDatabaseIfNotExistsAsync(new Database { Id = "graphTest" }).ConfigureAwait(false);
-            _graph = await _client.CreateDocumentCollectionIfNotExistsAsync(
-                UriFactory.CreateDatabaseUri("graphTest"),
-                new DocumentCollection { Id = "graphTest" },
-                new RequestOptions { OfferThroughput = 1000 }).ConfigureAwait(false);
+            var settings = CosmosTestSettings.Current;
+            _graph = await _client.ReadDocumentCollectionAsync(
+                UriFactory.CreateDocumentCollectionUri(settings.Database, settings.Collection)).ConfigureAwait(false);
             return _graph;
         }
     }

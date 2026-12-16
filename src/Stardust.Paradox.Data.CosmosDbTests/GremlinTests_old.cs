@@ -23,7 +23,8 @@ using static Stardust.Paradox.Data.Traversals.GremlinFactory;
 namespace Stardust.Paradox.CosmosDbTest
 {
 
-	public class GremlinTests : IDisposable
+	[Collection(CosmosTestCollection.Name)]
+	public class GremlinTests : IDisposable, IAsyncLifetime
 	{
 		private readonly ITestOutputHelper _output;
 		private IDependencyResolver _scope;
@@ -34,13 +35,9 @@ namespace Stardust.Paradox.CosmosDbTest
 			_scope = Resolver.CreateScopedResolver();
 		}
 
-		static GremlinTests()
-		{
-			ConfigurationManagerHelper.SetManager(new NullManager());
+		public Task InitializeAsync() => InsertItem();
 
-			Resolver.LoadModuleConfiguration<TestBp>();
-		}
-
+		public Task DisposeAsync() => Task.CompletedTask;
 
 		[Fact]
 		public async Task InsertItem()
@@ -140,8 +137,7 @@ namespace Stardust.Paradox.CosmosDbTest
 
 				}.RegisterGraphSerializer();
 			};
-			//var tc = new TestContext(new Class1());
-			var tc = new TestContext(new GremlinNetLanguageConnector($"jonas-playground.gremlin.cosmos.azure.com", "graphTest", "graphTest", ConfigurationManagerHelper.GetValueOnKey("cosmosDbKey")));
+			var tc = new TestContext(CosmosTestSettings.Current.CreateConnector());
 			tc.OnDisposing = c =>
 			{
 				c.SaveChangesError -= OnTcOnSaveChangesError;
@@ -623,6 +619,7 @@ namespace Stardust.Paradox.CosmosDbTest
 					catch (Exception ex)
 					{
 						_output.WriteLine(ex.Message);
+						throw;
 					}
 				}
 

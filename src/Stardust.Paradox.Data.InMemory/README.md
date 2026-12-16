@@ -368,6 +368,8 @@ public class TestGraphContext : GraphContextBase
 
 ### Unit Testing with InMemory GraphContext
 
+Setting a tracked vertex or edge property to `null` removes it on save, including dynamic properties set with `SetProperty(name, null)`. The ORM uses `optional(__.properties('name').drop())` to preserve other updates in the same traversal without sending null bindings. The in-memory provider executes the child traversal and retains the original element when it returns no results; when the child returns results, `optional()` returns those results instead. Property removal tracks the owner explicitly, including keys containing underscores and vertices and edges sharing an ID.
+
 #### Basic Unit Test Setup
 
 ```csharp

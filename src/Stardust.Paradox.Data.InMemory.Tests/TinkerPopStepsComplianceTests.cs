@@ -724,8 +724,7 @@ namespace Stardust.Paradox.Data.InMemory.Tests
                 new Dictionary<string, object>());
             
             result.Should().HaveCount(1);
-            // In-memory provider currently returns the original traverser for optional() even when the optional traversal yields results.
-            ((string)result.First()).Should().Be("alice");
+            ((string)result.First()).Should().Be("bob");
         }
 
         #endregion
