@@ -37,6 +37,17 @@ namespace Stardust.Paradox.Data.InMemory.ExecutionEngine.Steps
             // Drop vertices/edges/properties from the database
             foreach (var traverser in context.Traversers)
             {
+                if (traverser.Value is PropertiesStepExecutor.PropertyReference property)
+                {
+                    if (property.OwnerType == "vertex")
+                        Database.RemoveVertexProperty(property.OwnerId, property.key);
+                    else if (property.OwnerType == "edge")
+                        Database.RemoveEdgeProperty(property.OwnerId, property.key);
+                    else
+                        throw new InvalidOperationException($"Unsupported property owner type '{property.OwnerType}'.");
+                    continue;
+                }
+
                 // Check if this is a property object (from properties() step)
                 if (IsPropertyStructure(traverser.Value))
                 {

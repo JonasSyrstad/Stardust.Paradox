@@ -378,7 +378,7 @@ namespace Stardust.Paradox.Data.InMemory.ExecutionEngine
         /// <summary>
         /// Execute a single step in the traversal
         /// </summary>
-        private void ExecuteStep(TinkerGraphStep step, TinkerTraversalContext context)
+        internal void ExecuteStep(TinkerGraphStep step, TinkerTraversalContext context)
         {
             if (_StepExecutors.TryGetValue(step.StepName.ToLower(), out var stepExecutorType))
             {

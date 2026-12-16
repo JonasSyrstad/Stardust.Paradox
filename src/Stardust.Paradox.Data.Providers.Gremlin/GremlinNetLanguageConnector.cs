@@ -2,12 +2,14 @@
 using Gremlin.Net.Driver.Exceptions;
 using Gremlin.Net.Structure.IO.GraphSON;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Stardust.Paradox.Data.Internals;
 using Stardust.Particles;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.WebSockets;
 using System.Threading.Tasks;
 
@@ -80,7 +82,9 @@ namespace Stardust.Paradox.Data.Providers.Gremlin
                     else
                         Log($"gremlin: {compileQuery}");
 
-                    return resp;
+                    return resp.Select(item => item is IDictionary<string, object> map
+                        ? (dynamic)JObject.FromObject(map)
+                        : item).ToList();
                 }
                 catch (AggregateException aggregateException)
                 {

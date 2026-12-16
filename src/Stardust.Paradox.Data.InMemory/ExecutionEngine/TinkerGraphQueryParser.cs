@@ -673,6 +673,18 @@ namespace Stardust.Paradox.Data.InMemory.ExecutionEngine
                 }
             }
 
+            if (stepName.Equals("optional", StringComparison.OrdinalIgnoreCase))
+            {
+                if (step.Arguments.Count != 1)
+                    throw new ArgumentException("optional requires one child traversal.");
+                var childQuery = step.Arguments[0].ToString();
+                if (childQuery.StartsWith("__."))
+                    childQuery = childQuery.Substring(3);
+                step.NestedTraversal = ParseQuery(childQuery).Steps;
+                if (step.NestedTraversal.Count == 0)
+                    throw new ArgumentException("optional requires a non-empty child traversal.");
+            }
+
             // Handle chained methods (like .as() labels and .by() modulators)
             for (int i = 1; i < parts.Count; i++)
             {

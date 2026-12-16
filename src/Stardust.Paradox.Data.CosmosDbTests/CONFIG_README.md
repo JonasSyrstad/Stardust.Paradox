@@ -1,55 +1,42 @@
-# Cosmos DB Test Configuration
+# Live Cosmos DB Tests
 
-This project uses configuration files to store Cosmos DB connection details.
+These integration tests execute against a real Cosmos DB Gremlin account using Gremlin.Net 3.4.10. The existing project targets .NET Core 2.1, so that runtime is required. No test is skipped when configuration or connectivity is missing: the run fails explicitly.
 
-## Setup Instructions
+## Local configuration
 
-### 1. Create Local Configuration File
-
-Copy `appsettings.json` to `appsettings.local.json` in the `Stardust.Paradox.Data.CosmosDbTests` directory:
-
-```bash
-cd Stardust.Paradox.Data.CosmosDbTests
-copy appsettings.json appsettings.local.json
-```
-
-### 2. Update Credentials
-
-Edit `appsettings.local.json` and replace the placeholder values with your actual Cosmos DB credentials:
+Create `cosmos.connection.local.json` beside the test project:
 
 ```json
 {
   "CosmosDb": {
-    "Account": "your-account.gremlin.cosmos.azure.com",
-    "Key": "YOUR_ACTUAL_COSMOS_DB_KEY_HERE",
-    "Database": "graphTest",
-    "Collection": "graphTest"
+    "ConnectionString": "AccountEndpoint=https://YOUR-ACCOUNT.documents.azure.com:443/;AccountKey=YOUR-KEY;ApiKind=Gremlin;",
+    "Database": "paradox-live-tests"
   }
 }
 ```
 
-### 3. Configuration Files
+The file is ignored by Git, copied into the test output directory, and never copied by publishing. It is the only credential source used by the live suite; the older `appsettings` files are not used. All Gremlin and document-client connections use the same local settings. The Gremlin hostname is derived from the connection string's document endpoint.
 
-- **appsettings.json** - Template file (committed to git) with placeholder values
-- **appsettings.local.json** - Local file (excluded from git) with actual credentials
+Verify before staging changes:
 
-The application will load `appsettings.json` first, then override with values from `appsettings.local.json` if it exists.
+```powershell
+git check-ignore -v src\Stardust.Paradox.Data.CosmosDbTests\cosmos.connection.local.json
+```
 
-## Security Notes
+Never commit this file or include it in shared logs/artifacts. Rotate any key shared in chat or otherwise disclosed. Use a dedicated test account, not production.
 
-- **NEVER** commit `appsettings.local.json` to version control
-- The `.gitignore` file is configured to exclude `appsettings.local.json` automatically
-- Store production credentials in Azure Key Vault or environment variables
-- The commented Key Vault code in `TestBp.cs` shows an alternative secure approach
+## Isolation and cleanup
 
-## Alternative: Azure Key Vault
+The collection fixture creates the configured database if needed and a new graph named `live-tests-<random GUID>` with partition key `/pk`. Graph creation can incur Cosmos throughput charges. Tests run serially against that graph, and each legacy test seeds its own data rather than depending on another test's execution order. Existing graphs are never used or cleared.
 
-For production scenarios, uncomment the Key Vault code in `TestBp.cs` and configure Azure Key Vault:
+The fixture deletes only the graph it successfully created, including after test failures. The dedicated database remains. If the test process is forcibly terminated, inspect the dedicated test database for leftover `live-tests-*` graphs and remove only the graph belonging to that interrupted run.
 
-```csharp
-var azureServiceTokenProvider = new AzureServiceTokenProvider();
-var keyVaultClient = new KeyVaultClient(async (authority, resource, scope) =>
-  await azureServiceTokenProvider.GetAccessTokenAsync(resource));
-var cosmosDbAccount = keyVaultClient.GetSecretAsync("https://your-vault.vault.azure.net/", "cosmosAccountName").Result;
-var cosmosDbKey = keyVaultClient.GetSecretAsync("https://your-vault.vault.azure.net/", "cosmosAccountKey").Result;
+Tree and parallel-save tests propagate errors instead of swallowing exceptions. Null-property regression tests cover vertices, typed edges, dynamic properties, mixed updates, repeated assignments, and parameterized/non-parameterized queries, with fresh-context reloads and server-side checks that removed properties are absent.
+
+## Run
+
+Run the `Stardust.Paradox.Data.CosmosDbTests` project in Visual Studio Test Explorer, or from the repository root:
+
+```powershell
+dotnet test src\Stardust.Paradox.Data.CosmosDbTests\Stardust.Paradox.Data.CosmosDbTests.csproj
 ```

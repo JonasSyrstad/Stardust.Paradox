@@ -3,7 +3,7 @@
     <TargetFramework>netcoreapp2.1</TargetFramework>
     <IsTestProject>true</IsTestProject>
 
-    <!-- Integration tests require external Cosmos DB. Disable by default. -->
+    <!-- Integration tests require cosmos.connection.local.json and a live Cosmos DB account. -->
     <IsPackable>false</IsPackable>
     <IsTestRunner>false</IsTestRunner>
   </PropertyGroup>
@@ -38,6 +38,10 @@
     </None>
     <None Update="appsettings.local.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="cosmos.connection.local.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>
   </ItemGroup>
 </Project>

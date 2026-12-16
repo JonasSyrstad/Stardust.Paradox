@@ -278,7 +278,6 @@ namespace Stardust.Paradox.Data
         public async Task SaveChangesAsync()
         {
             SavingChanges?.Invoke(this, new SaveEventArgs { TrackedItems = _trackedEntities.Values });
-            string updateStatement = null;
             try
             {
                 var deleted = new List<IGraphEntityInternal>(); if (GremlinContext.ParallelSaveExecution)
@@ -317,8 +316,11 @@ namespace Stardust.Paradox.Data
             }
             catch (Exception ex)
             {
-                SaveChangesError?.Invoke(this, new SaveEventArgs { TrackedItems = _trackedEntities.Values, Error = ex, FailedUpdateStatement = updateStatement });
-                throw new GraphExecutionException("SaveChanges failed", new SaveEventArgs { TrackedItems = _trackedEntities.Values, Error = ex, FailedUpdateStatement = updateStatement }, ex);
+                var args = (ex as GraphExecutionException)?.SaveEventArgs ??
+                    new SaveEventArgs { TrackedItems = _trackedEntities.Values, Error = ex };
+                SaveChangesError?.Invoke(this, args);
+                if (ex is GraphExecutionException) throw;
+                throw new GraphExecutionException("SaveChanges failed", args, ex);
             }
             ChangesSaved?.Invoke(this, new SaveEventArgs { TrackedItems = _trackedEntities.Values });
         }
@@ -332,13 +334,10 @@ namespace Stardust.Paradox.Data
                                                 where i.Value.IsDirty && i.Value._EntityType == type
                                                 select i)
                 {
-                    var updateStatement = graphDataEntity.Value.GetUpdateStatement(_connector.CanParameterizeQueries);
                     if (GremlinContext.ParallelSaveExecution)
-                        tasks.Add(_connector.ExecuteAsync(updateStatement,
-                            graphDataEntity.Value.GetParameterizedValues()));
+                        tasks.Add(SaveEntityAsync(graphDataEntity.Value));
                     else
-                        await _connector.ExecuteAsync(updateStatement, graphDataEntity.Value.GetParameterizedValues())
-                            .ConfigureAwait(false);
+                        await SaveEntityAsync(graphDataEntity.Value).ConfigureAwait(false);
                     if (graphDataEntity.Value.IsDeleted)
                         deleted.Add(graphDataEntity.Value);
                 }
@@ -356,11 +355,31 @@ namespace Stardust.Paradox.Data
                     Logg(exInnerException);
                     LoggInner(exInnerException);
                 }
+                throw;
             }
             catch (Exception ex)
             {
                 Logg(ex);
                 throw;
+            }
+        }
+
+        private async Task SaveEntityAsync(IGraphEntityInternal entity)
+        {
+            var updateStatement = entity.GetUpdateStatement(_connector.CanParameterizeQueries);
+            try
+            {
+                await _connector.ExecuteAsync(updateStatement, entity.GetParameterizedValues()).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                var args = new SaveEventArgs
+                {
+                    TrackedItems = _trackedEntities.Values,
+                    Error = ex,
+                    FailedUpdateStatement = updateStatement
+                };
+                throw new GraphExecutionException("SaveChanges failed", args, ex);
             }
         }
 

@@ -304,28 +304,11 @@ namespace Stardust.Paradox.Data.Internals
                 throw new EntityDeletedException(
                     $"Entitiy {GetType().GetInterfaces().First().Name}.{_entityKey} is marked as deleted.");
 
-            if (value != null)
-            {
-                PropertyChanged?.Invoke(this, new PropertyChangedHandlerArgs(value, propertyName));
-                //gremlinUpdateStatement += $".property('{propertyName.ToCamelCase()}',{GetValue(value)})";
-                if (UpdateChain.TryGetValue(propertyName.ToCamelCase(), out var update))
-                    update.Value = GetValue(value);
-                else UpdateChain.Add(propertyName.ToCamelCase(), new Update { PropertyName = propertyName.ToCamelCase(), Value = GetValue(value) });
-                if (_dynamicProperties.ContainsKey(propertyName))
-                    _dynamicProperties[propertyName] = value;
-                else _dynamicProperties.Add(propertyName, value);
-                IsDirty = true;
-            }
+            OnPropertyChanged(value, propertyName);
+            if (value == null)
+                _dynamicProperties.Remove(propertyName);
             else
-            {
-                UpdateChain.Add(propertyName.ToCamelCase(), new Update
-                {
-                    Parameterless = $".property('{propertyName.ToCamelCase()}',null)"
-                });
-                if (_dynamicProperties.ContainsKey(propertyName))
-                    _dynamicProperties.Remove(propertyName);
-                IsDirty = true;
-            }
+                _dynamicProperties[propertyName] = value;
         }
 
         public string[] DynamicPropertyNames => _dynamicProperties.Keys.ToArray();

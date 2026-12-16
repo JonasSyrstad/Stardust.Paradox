@@ -1,4 +1,5 @@
 using Stardust.Paradox.Data.Annotations.Annotations;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -34,94 +35,29 @@ namespace Stardust.Paradox.Data.InMemory.ExecutionEngine.Steps
 
         public override void Execute(TinkerGraphStep step, TinkerTraversalContext context)
         {
-            if (step.Arguments.Count == 0 && step.NestedTraversal == null)
-            {
-                // No nested traversal - just return current traversers
-                return;
-            }
+            if (step.NestedTraversal == null || step.NestedTraversal.Count == 0)
+                throw new ArgumentException("optional requires a non-empty child traversal.", nameof(step));
 
             var newTraversers = new List<Traverser>();
-
+            var executor = new TinkerGraphQueryExecutor(Database);
             foreach (var traverser in context.Traversers)
             {
-                // Create a new context for the nested traversal
-                var nestedContext = new TinkerTraversalContext();
+                var nestedContext = context.Clone();
                 nestedContext.Traversers = new List<Traverser> { traverser.Split() };
-                
-                // Copy parameters from parent context
-                var parameters = context.GetMetadata<Dictionary<string, object>>("parameters");
-                if (parameters != null)
+                for (var i = 0; i < step.NestedTraversal.Count; i++)
                 {
-                    nestedContext.SetMetadata("parameters", parameters);
-                }
-
-                // Execute the nested traversal using the nested steps if available
-                if (step.NestedTraversal != null && step.NestedTraversal.Any())
-                {
-                    var executor = new TinkerGraphQueryExecutor(Database);
-                    
-                    // Execute each nested step
-                    foreach (var nestedStep in step.NestedTraversal)
-                    {
-                        ExecuteNestedStep(nestedStep, nestedContext);
-                    }
-                }
-                else if (step.Arguments.Any())
-                {
-                    // Try to parse the argument as a traversal string
-                    var argStr = step.Arguments[0]?.ToString();
-                    if (!string.IsNullOrEmpty(argStr) && argStr.StartsWith("__."))
-                    {
-                        // This is a traversal reference - we need to execute it
-                        // For now, just keep the original traverser
-                        newTraversers.Add(traverser);
-                        continue;
-                    }
+                    nestedContext.SetMetadata("current_step_index", i);
+                    nestedContext.SetMetadata("all_steps", step.NestedTraversal);
+                    executor.ExecuteStep(step.NestedTraversal[i], nestedContext);
                 }
 
                 if (nestedContext.Traversers.Any())
-                {
-                    // Nested traversal produced results - use them
                     newTraversers.AddRange(nestedContext.Traversers);
-                }
                 else
-                {
-                    // No results from nested traversal - keep the original traverser
                     newTraversers.Add(traverser);
-                }
             }
 
             context.Traversers = newTraversers;
-        }
-
-        private void ExecuteNestedStep(TinkerGraphStep step, TinkerTraversalContext context)
-        {
-            // Look up and execute the step executor for this step
-            var executor = CreateStepExecutor(step.StepName);
-            if (executor != null)
-            {
-                executor.Execute(step, context);
-            }
-        }
-
-        private IStepExecutor CreateStepExecutor(string stepName)
-        {
-            // Map step names to their executors
-            return stepName.ToLower() switch
-            {
-                "out" => new OutStepExecutor(Database),
-                "in" => new InStepExecutor(Database),
-                "both" => new BothStepExecutor(Database),
-                "oute" => new OutEStepExecutor(Database),
-                "ine" => new InEStepExecutor(Database),
-                "bothe" => new BothEStepExecutor(Database),
-                "has" => new HasStepExecutor(Database),
-                "haslabel" => new HasLabelStepExecutor(Database),
-                "hasid" => new HasIdStepExecutor(Database),
-                "values" => new ValuesStepExecutor(Database),
-                "constant" => new ConstantStepExecutor(Database),
-                _ => null
-            };
         }
     }
 }
