@@ -1,0 +1,100 @@
+name: Publish NuGet packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish
+        type: choice
+        required: true
+        default: All
+        options:
+          - All
+          - Stardust.Paradox.Data.Annotations
+          - Stardust.Paradox.Data
+          - Stardust.Paradox.Data.Providers.Gremlin
+          - Stardust.Paradox.Data.InMemory
+          - Stardust.Paradox.Data.Linq
+      dry_run:
+        description: Build, test, and package without publishing
+        type: boolean
+        default: true
+      allow_existing:
+        description: Skip existing versions (for resuming a partial publication)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-nuget
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+
+      - name: Test InMemory
+        run: dotnet test src/Stardust.Paradox.Data.InMemory.Tests/Stardust.Paradox.Data.InMemory.Tests.csproj --configuration Release -p:GeneratePackageOnBuild=false
+
+      - name: Test LINQ
+        run: dotnet test src/Stardust.Paradox.Data.Linq.Tests/Stardust.Paradox.Data.Linq.Tests.csproj --configuration Release -p:GeneratePackageOnBuild=false
+
+      - name: Build and verify packages
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: ./.github/scripts/pack-nuget.ps1 -OutputDirectory "$env:RUNNER_TEMP/nuget-packages" -PackageSelection $env:PACKAGE
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: ${{ runner.temp }}/nuget-packages/*
+          if-no-files-found: error
+
+  publish:
+    if: ${{ !inputs.dry_run }}
+    needs: package
+    runs-on: windows-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: ${{ runner.temp }}/nuget-packages
+
+      - name: Authenticate to NuGet.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          ALLOW_EXISTING: ${{ inputs.allow_existing }}
+          PACKAGE: ${{ inputs.package }}
+        run: ./.github/scripts/publish-nuget.ps1 -PackageDirectory "$env:RUNNER_TEMP/nuget-packages" -PackageSelection $env:PACKAGE -AllowExisting ([System.Convert]::ToBoolean($env:ALLOW_EXISTING))
